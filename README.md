@@ -16,6 +16,17 @@
 
 Stage 6N MP4s are offline visual replays of **recorded ROS-controlled MuJoCo states**, not independent physics simulations or hardware footage.
 
+## Stage 7 experiment — December 11, 2026
+
+The next research objective is contact-aware lateral weight transfer and, eventually, one unsupported step. The Stage 7 A–D runner is a **separate experimental ROS 2/MuJoCo plant**, not a merged full-body walking controller.
+
+- Stage 7A: a new −40 N diagnostic captured **45 invalid post-push contact-polygon samples** in its own trial.
+- Stage 7B: with a 75 mm lateral CoM reference and a bounded PI roll controller, **71 mm CoM shift** and **65.2% left-foot load share** were measured. The required **70%** load-transfer threshold was **not reached** (**FAIL**).
+- Stage 7C single-support lift: **NOT RUN** because Stage 7B failed.
+- Stage 7D unsupported forward step: **NOT RUN** because Stage 7B failed.
+
+These are experimental measurements; they do not prove self-balanced walking. The Stage 7 code, replay tools, and detailed results are documented in [Stage 7 progress](docs/STAGE7_PROGRESS_2026-12-11.md). Only pose traces captured from a real MuJoCo run should be rendered as Stage 7 footage; an offline visual replay is not a second physics simulation.
+
 ## Verified status — 4 November 2026
 
 The Ubuntu Docker run built the ROS 2 Humble image and all 12 colcon packages. **91/91 Python/MuJoCo regression tests passed**; see [captured test output](results/validation/stage6_latest_docker_pytest.txt).
@@ -76,7 +87,7 @@ Implemented modules include the supported and floating-base MuJoCo models, URDF/
 Requirements: Docker with user access to its daemon, GNU Make, and network access for the first image build. ROS 2 Humble runs inside Docker; it is not required on the Ubuntu host.
 
 ```bash
-git clone --branch experiment/stage6-freebase-balance \
+git clone --branch main \
   https://github.com/HARSHAVARDHAN-SEKAR/humanoid_lab.git
 cd humanoid_lab
 
@@ -129,3 +140,24 @@ Older host-validation and stage-status notes describe earlier milestones; use th
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+
+## Stage 7 — Weight-transfer experiment (24 December 2026)
+
+Experimental free-floating lateral weight transfer using a bounded
+CoM PI controller in MuJoCo.
+
+- ROS 2 / MuJoCo project regression: **101 tests passed**.
+- Stage 7A: backward -40 N contact diagnostic recorded, with 45
+  invalid sampled polygons in this separate trial.
+- Stage 7B: **FAIL** — 71 mm measured lateral CoM shift and
+  65.2% left-foot load share (70% required).
+- Stage 7C/D: **NOT RUN**, blocked by the weight-transfer gate.
+- No unsupported stepping or dynamic walking success is claimed.
+
+[Watch the Stage 7 experiment replay](docs/media/stage7_experiment_replay.mp4)
+
+[Watch the HUMANOID-LAB portfolio video](docs/media/humanoid_lab_portfolio_reel.mp4)
+
+The Stage 7 replay uses recorded MuJoCo poses and does not
+represent an additional physics simulation.
