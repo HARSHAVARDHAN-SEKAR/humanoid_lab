@@ -1,163 +1,246 @@
 # HUMANOID-LAB
 
-**ROS 2 Humble · MuJoCo · 12-DOF simplified biped · Gait planning · CoM balance · Safety supervision**
+**ROS 2 Humble · MuJoCo · 12-actuator biped · Leg kinematics · Supported stepping · Free-base CoM balance · Contact diagnostics**
 
-[![Regression tests](https://github.com/HARSHAVARDHAN-SEKAR/humanoid_lab/actions/workflows/tests.yml/badge.svg)](https://github.com/HARSHAVARDHAN-SEKAR/humanoid_lab/actions/workflows/tests.yml)
+[![Python/MuJoCo tests](https://github.com/HARSHAVARDHAN-SEKAR/humanoid_lab/actions/workflows/tests.yml/badge.svg)](https://github.com/HARSHAVARDHAN-SEKAR/humanoid_lab/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Research prototype](https://img.shields.io/badge/status-simulation%20research-orange)](#project-scope--honest-claims)
 
-> **Research prototype — simulation only.** The repository has two distinct demonstrations: **supported stepping with a world-fixed torso** and **free-floating standing / push recovery using experimental CoM-based ankle feedback**. It does **not** demonstrate independent, dynamically balanced walking or real-robot safety.
+> **What is it?** HUMANOID-LAB is an open-source learning and research platform for studying a simplified humanoid's leg motion, balance control, safety supervision, and foot–ground interactions. It uses **two distinct, tested experimental configurations**: a *world-supported gait* and a *free-floating standing/balance robot*. **This is simulation-only. Independent dynamic walking, real hardware operation, and hardware safety have not been demonstrated.**
 
-## Watch the demos
+![Stage 6N forward push: recorded ROS-controlled MuJoCo pose replay with CoM and tilt overlay](docs/media/stage6n_ros_40N_forward.png)
 
-| Experiment | Video | What it demonstrates |
-| --- | --- | --- |
-| **Stage 4: Supported stepping** | [Four-step MuJoCo screen recording](docs/media/stage4_supported_stepping.mp4) | ROS mission manager, gait targets, leg IK and observed joint motion. World-fixed torso. |
-| **Stage 6N: +40 N forward push** | [Free-base ROS simulation replay](docs/media/stage6n_ros_40N_forward.mp4) | Recorded simulator poses under ROS 2 CoM ankle-PD feedback. |
-| **Stage 6N: −40 N backward push** | [Free-base ROS simulation replay](docs/media/stage6n_ros_40N_backward.mp4) | Posture recovery, with an identified limitation in contact-polygon continuity. |
+**Jump to:** [Videos](#videos--simulation-gallery) · [Results](#measured-results) · [Architecture](#system-architecture) · [Run locally](#quick-start-docker-first) · [Stage 7](#stage-7-contact-aware-weight-transfer-research) · [Limitations](#project-scope--honest-claims) · [Roadmap](#roadmap)
 
-Stage 6N MP4s are offline visual replays of **recorded ROS-controlled MuJoCo states**, not independent physics simulations or hardware footage.
+## Why this project?
 
-## Stage 7 experiment — December 11, 2026
+A humanoid's controller must do more than move its joints: it needs valid coordinate transforms and leg geometry, reliable feedback, sufficient ground reaction forces, and a way to handle faults. This repository develops those ideas through reproducible simulation experiments rather than claiming a walking capability from a video alone.
 
-The next research objective is contact-aware lateral weight transfer and, eventually, one unsupported step. The Stage 7 A–D runner is a **separate experimental ROS 2/MuJoCo plant**, not a merged full-body walking controller.
+The platform separates **planned motion**, **controller actions**, and **measured physical outcomes**. Each result below specifies what was and was not verified.
 
-- Stage 7A: a new −40 N diagnostic captured **45 invalid post-push contact-polygon samples** in its own trial.
-- Stage 7B: with a 75 mm lateral CoM reference and a bounded PI roll controller, **71 mm CoM shift** and **65.2% left-foot load share** were measured. The required **70%** load-transfer threshold was **not reached** (**FAIL**).
-- Stage 7C single-support lift: **NOT RUN** because Stage 7B failed.
-- Stage 7D unsupported forward step: **NOT RUN** because Stage 7B failed.
+## Videos & simulation gallery
 
-These are experimental measurements; they do not prove self-balanced walking. The Stage 7 code, replay tools, and detailed results are documented in [Stage 7 progress](docs/STAGE7_PROGRESS_2026-12-11.md). Only pose traces captured from a real MuJoCo run should be rendered as Stage 7 footage; an offline visual replay is not a second physics simulation.
+| Demo | Watch | What it shows |
+|---|---|---|
+| **Project highlights** | [24-second portfolio reel](docs/media/humanoid_lab_portfolio_reel.mp4) | Short compilation of supported gait and free-base balance demonstrations. |
+| **Stage 4 — supported stepping** | [Four-step simulation clip](docs/media/stage4_supported_stepping.mp4) | Alternating planned swings and observed joint motion; **the torso is fixed to the world**. |
+| **Stage 6N — +40 N push** | [Forward-push replay](docs/media/stage6n_ros_40N_forward.mp4) | Recorded ROS-controlled MuJoCo poses with CoM/torso-tilt overlay. |
+| **Stage 6N — −40 N push** | [Backward-push replay](docs/media/stage6n_ros_40N_backward.mp4) | Posture response; continuous support-polygon validity is a documented limitation in the separate Stage 6L validation. |
+| **Stage 7 — contact and weight shift** | [Stage 7 experiment replay](docs/media/stage7_experiment_replay.mp4) | Actual recorded 7A and 7B poses; **7B FAIL, 7C/D NOT RUN**. |
 
-## Verified status — 4 November 2026
+**Screenshots from project demonstrations** (the screenshots are visual references, not extra validation):
 
-The Ubuntu Docker run built the ROS 2 Humble image and all 12 colcon packages. **91/91 Python/MuJoCo regression tests passed**; see [captured test output](results/validation/stage6_latest_docker_pytest.txt).
+| ROS 2 / RViz model view | MuJoCo push experiment |
+|:---:|:---:|
+| ![Simplified biped as displayed in RViz](docs/media/rviz_robot_model.webp) | ![MuJoCo biped during the push-injection demonstration](docs/media/mujoco_push_screenshot.webp) |
 
-**Stage 4:** the ROS gait planner logged four commanded swing steps, **right → left → right → left**, followed by `Commanded swing sequence complete`. This verifies command-sequence completion, **not** measured touchdown accuracy or unsupported translation.
+All replay MP4s visualize states captured during a previous MuJoCo simulation. **A replay does not rerun physics or prove a new independent trial.** See [Stage 6N recording method](docs/STAGE6N_ROS_VIDEO.md) and [Stage 7 experiment documentation](docs/STAGE7_EXPERIMENT_README.md).
 
-**Stage 6L:** separate ROS free-base disturbance tests yielded:
+## Project scope & honest claims
+
+| Component | Verified capability | Not established |
+|---|---|---|
+| **Stage 4 — gait** | Four commanded alternating swing steps, right → left → right → left, through a supported-body controller | Unsupported walking, measured pelvis travel, independent landing accuracy |
+| **Stage 6 — balance** | Free-floating standing and recovery of posture metrics under tested ±40 N simulated pushes | Universal push recovery or continuously valid support during backward push |
+| **Stage 7A — contact diagnostics** | Fresh −40 N contact-force/contact-geometry trace captured | A PASS for continuous backward contact support |
+| **Stage 7B — lateral transfer** | Bounded PI roll controller produced 71 mm measured CoM-Y shift and 65.2% left-foot load share | The 70% acceptance criterion was **not met** |
+| **Stage 7C/D — foot lift and step** | Experimental code and gated test definitions exist | These phases were **not run** in the published trial |
+| **State estimation** | Model-derived CoM from simulator base pose and joint feedback | Independently validated IMU/contact/encoder-only floating-base localization |
+| **Actuation** | MuJoCo joint-position actuators and constrained experimental controllers | Whole-body inverse-dynamics torque QP, physical motor interface |
+
+No commercial humanoid, Unitree G1, or physical robot hardware is used or claimed.
+
+## Robot and simulation model
+
+| Property | Model configuration |
+|---|---|
+| Platform | Simplified two-leg humanoid, torso and feet |
+| Actuators | **12** (6 per leg: hip yaw/roll/pitch, knee pitch, ankle pitch/roll) |
+| Leg links | 0.30 m thigh + 0.30 m shank |
+| Hip separation | 0.20 m |
+| Free-base generalized positions/velocities | `nq=19`, `nv=18` (3-position + 4-quaternion + 12 joints; 18 velocities) |
+| Simulation | MuJoCo, 1 ms model timestep; ROS bridge nominally 100 Hz |
+| ROS distribution | ROS 2 Humble inside Docker |
+
+Model files: [`humanoid_biped_supported.xml`](src/humanoid_sim/mujoco_models/humanoid_biped_supported.xml) (fixed torso) and [`humanoid_biped.xml`](src/humanoid_sim/mujoco_models/humanoid_biped.xml) (floating torso). The floating base is **underactuated**: the six base velocities have no dedicated motors.
+
+## System architecture
+
+The supported gait and free-base balance experiments are **separate launch/controller configurations**. Do not start two publishers for `/mujoco_bridge/joint_commands` against the same bridge.
+
+```text
+                  ┌─────────────────────────────┐
+                  │ ROS 2 / Mission & Safety    │
+                  └──────────────┬──────────────┘
+                                 │
+             ┌───────────────────┴────────────────────┐
+             │                                        │
+   STAGE 4: WORLD-SUPPORTED                STAGE 6: FREE-BASE STANDING
+   Footstep sequence                        Floating-base MuJoCo
+   Quintic X / raised-cosine Z             /torso_pose + /joint_states
+   Sagittal leg inverse kinematics          Model-based CoM estimator
+   Motion controller + safety              Bounded CoM-X ankle-PD
+             │                                        │
+             └───────────────────┬────────────────────┘
+                                 │ (one pipeline at a time)
+                     /mujoco_bridge/joint_commands
+                                 │
+                    12-actuator MuJoCo physics
+                                 │
+                  joint / IMU / force / contact data
+```
+
+**Stage 7 is a distinct, experimental harness:** one ROS telemetry node owns its own MuJoCo physics plant, computes contact geometry and tries a gated lateral weight shift. It is not yet a multi-node whole-body walking controller. The experiment keeps 7C/7D disabled when 7B fails.
+
+### Implemented packages
+
+| Package / directory | Responsibility |
+|---|---|
+| [`humanoid_sim`](src/humanoid_sim/) | Supported/free-base MJCF, ROS bridge, simulation joint/IMU/contact feedback and bounded push injection |
+| [`humanoid_description`](src/humanoid_description/) | Robot description and RViz display |
+| [`humanoid_kinematics`](src/humanoid_kinematics/) | Analytic planar two-link leg FK/IK |
+| [`humanoid_gait_planner`](src/humanoid_gait_planner/) | Alternating footsteps and smooth swing targets |
+| [`humanoid_motion_controller`](src/humanoid_motion_controller/) | IK-based supported-leg command composition, tracking/fault handling |
+| [`humanoid_state_estimator`](src/humanoid_state_estimator/) | IMU attitude/contact signals and separate model-based CoM reconstruction |
+| [`humanoid_balance_controller`](src/humanoid_balance_controller/) | Ankle balance feedback, CoM PD and capture-point math helpers |
+| [`humanoid_mission_manager`](src/humanoid_mission_manager/) | Mission sequencing: stand, shift, step, walk, stop and hold |
+| [`humanoid_safety`](src/humanoid_safety/) | Feedback freshness, contact/tracking fault logic and state gating |
+| [`humanoid_benchmarks`](src/humanoid_benchmarks/) | Reproducible simulation tests and analyses |
+| [`humanoid_bringup`](src/humanoid_bringup/) | Stage-specific ROS launch and configuration |
+| [`humanoid_hardware`](src/humanoid_hardware/) | Example configuration only; **not** a working hardware interface |
+| [`scripts/stage7/`](scripts/stage7/) | Separate gated experimental test, contact logs, diagnostics and pose replay |
+
+### Controller and kinematics concepts
+
+The supported planner uses a two-link sagittal leg model and a fixed torso; the ankle reference approximately counter-rotates hip and knee pitch to preserve nominal foot pitch. Horizontal swing movement uses the minimum-jerk/quintic interpolation `10τ³ − 15τ⁴ + 6τ⁵`, while foot clearance uses a raised cosine.
+
+The Stage 6 controller regulates sagittal CoM position/velocity through bounded, rate-limited **ankle pitch position references**, not motor-torque commands:
+
+```text
+ankle_reference_correction = -Kp * (CoM_x - reference_x) - Kd * CoM_velocity_x
+```
+
+The support diagnostic builds a 2D convex hull of loaded MuJoCo foot–floor contact points and evaluates the projected CoM's signed margin. This is a **quasi-static geometric check**, not a full ZMP/CoP or whole-body dynamic-stability proof.
+
+## Measured results
+
+### Stage 4 — world-supported stepping
+
+The planner completed a commanded four-swing sequence (`right → left → right → left`). This demonstrates ROS mission sequencing, foot target generation, leg IK, and joint-command execution in the **supported rig**. It does **not** measure unsupported distance traveled.
+
+### Stage 6L — free-base ±40 N disturbance tests
+
+These values come from the **separate November 4 ROS validation trials**, not the Stage 6N rendered video runs:
 
 | Metric | +40 N forward | −40 N backward |
-| --- | ---: | ---: |
+|---|---:|---:|
 | Peak CoM X displacement | 18.37 mm | 35.74 mm |
 | Maximum torso tilt | 3.202° | 4.212° |
 | Final CoM X displacement | +0.11 mm | −0.16 mm |
-| Valid post-push 2D support polygons | **325/325** | **286/325** |
+| Valid sampled post-push 2D support polygons | **325/325** | **286/325** |
 | Invalid/degenerate polygons | **0** | **39** |
-| Minimum margin among *valid* polygons | 41.98 mm | 33.43 mm |
-| Posture/recovery diagnostic | PASS | PASS |
-| Strict continuous-support diagnostic | **PASS** | **FAIL** |
+| Minimum margin *among valid polygons* | 41.98 mm | 33.43 mm |
+| Posture-recovery criterion | PASS | PASS |
+| Strict continuous-support criterion | **PASS** | **FAIL** |
 
-Stage 6M grouped the 39 backward invalid samples into **one approximately 0.78-second interval** (about 2.14–2.90 seconds in that trial). Both feet continued carrying measured load, but loaded contacts do not necessarily form a usable two-dimensional polygon. The backward case must remain **FAIL** under the strict criterion.
+Stage 6M grouped the backward invalid contact polygons into one interval of about **0.78 s**. Both feet still carried load, but the loaded points did not form a valid 2D support region throughout that interval. The backward result must not be relabeled PASS. See [Stage 6 ROS report](docs/STAGE6_ROS_PUSH_RECOVERY_VALIDATION_2026-11-04.md) and [contact-window analysis](results/validation/stage6m_contact_window_summary.json).
 
-Earlier corrected **Stage 6J +20 N** ROS telemetry: 8.95 mm peak CoM X displacement, 1.603° maximum torso tilt, and 0.06 mm final displacement. The Stage 6N video runs are separate trials with their own sampling; their outcomes must not be conflated with the Stage 6L measurements.
+### Stage 7 — contact-aware weight-transfer research
 
-[Read the complete ROS push-recovery report](docs/STAGE6_ROS_PUSH_RECOVERY_VALIDATION_2026-11-04.md) and [Stage 6M contact-window analysis](results/validation/stage6m_contact_window_summary.json). Raw measured traces are in [`results/validation/`](results/validation/).
+Stage 7A and Stage 7B are **independent from Stage 6**. Stage 7A recorded a new −40 N experiment; Stage 7B starts from a reset simulation state.
 
-## Architecture
+| Trial | Requested CoM shift | Measured CoM-Y shift | Left-foot normal-load fraction | Gate |
+|---|---:|---:|---:|---|
+| Nov 16, proportional/derivative control | 65 mm | 40.76 mm | 58.92% | FAIL |
+| Nov 16, proportional/derivative control | 75 mm | ~47 mm | 60.2% | FAIL |
+| Dec 24, bounded integral feedback | 75 mm | **71 mm** | **65.2%** | **FAIL** |
 
-```text
-                    ROS 2 mission / safety supervision
-                                 |
-           +---------------------+--------------------+
-           |                                          |
- Stage 4: supported stepping               Stage 6: free-base standing
-           |                                          |
-    Footstep + swing planner                MuJoCo torso pose + joint states
-           |                                          |
-    Sagittal leg inverse IK                 Experimental CoM estimator
-           |                                          |
-    Motion joint controller                 CoM X/velocity ankle-PD feedback
-           |                                          |
-           +---------------------+--------------------+
-                                 |
-                   /mujoco_bridge/joint_commands
-                                 |
-                     12-actuator MuJoCo biped
-                                 |
-                     Joint/contact/pose feedback
-```
+The Stage 7B acceptance test requires **at least 70%** left-foot load, plus CoM/tilt and contact-validity gates. In the December 24 run, the selected 7B polygon-validity ratio was 100%, but **the load-transfer criterion failed**. Stage 7C right-foot lift and 7D forward step were **NOT RUN**. In the independent 7A backward test, **45 invalid sampled contact polygons** were recorded in the post-push window.
 
-These are **different launch/controller configurations**. Do not run both command publishers against the same bridge simultaneously.
+**Tests:** The December 24 Ubuntu Docker run reported **101 automated tests passing**. Passing software tests is not equivalent to the physics acceptance test passing. Read [Stage 7 experimental design](docs/STAGE7_EXPERIMENT_README.md), [PI tuning follow-up](docs/STAGE7B_PI_FOLLOWUP.md), and [Stage 7 progress notes](docs/STAGE7_PROGRESS_2026-12-11.md).
 
-Implemented modules include the supported and floating-base MuJoCo models, URDF/xacro description, 2D sagittal FK/IK, footstep and swing planning, command arbitration within each pipeline, ROS 2 CoM feedback, safety and stale-data gating, opt-in bounded push injection, solver-derived foot-force telemetry, support-polygon diagnostics, and reproducible video capture.
+## Quick start (Docker-first)
 
-**Estimator boundary:** Stage 6 uses simulator-provided base pose plus joint feedback. It is not an independently validated sensor-only localization or state-estimation solution. `humanoid_hardware/` contains example configuration, not an active physical robot interface. This project is **not** a Unitree G1 implementation or an active `mujoco_ros2_control` plugin.
-
-## Quick start (Ubuntu + Docker)
-
-Requirements: Docker with user access to its daemon, GNU Make, and network access for the first image build. ROS 2 Humble runs inside Docker; it is not required on the Ubuntu host.
+Requirements: Linux/Ubuntu, Docker access, GNU Make, enough disk space for the ROS 2 image. ROS 2 Humble runs **inside the container**; no host ROS installation is required. Internet connectivity is needed for initial image/dependency downloads.
 
 ```bash
-git clone --branch main \
-  https://github.com/HARSHAVARDHAN-SEKAR/humanoid_lab.git
+git clone https://github.com/HARSHAVARDHAN-SEKAR/humanoid_lab.git
 cd humanoid_lab
-
-make test                  # build Docker image; run regression tests
-make validate-supported    # fixed-torso physics benchmark
-make stage4                # headless four-step supported gait sequence
+make test                 # build Docker image and run Python/MuJoCo tests
+make validate-supported   # fixed-torso benchmark
+make stage4               # headless supported stepping (NOT free walking)
 ```
 
-`make stage4` runs the **world-fixed-torso** mission-controlled stepping demonstration. It does **not** produce an unsupported walk. See [Stage 4 demonstration notes](docs/STAGE4_SUPPORTED_STEPPING_VIDEO.md).
+For GUI demos, use the stage-specific helper and its documented display environment:
 
-To reproduce the **Stage 6N** videos from the repository root on Ubuntu:
+```bash
+bash scripts/stage4_supported_walk_gui.sh
+# Use scripts/stage4_trigger_steps.sh if instructed by the helper/its console.
+```
+
+The GUI helper may require X11 access on the host. A viewer shutdown error is not evidence that the physics test succeeded; inspect the experiment logs and reported status separately.
+
+### Reproduce a new Stage 6N push-recovery recording
 
 ```bash
 bash scripts/stage6n_make_ros_sim_video.sh both
 ```
 
-This runs separate forward/backward 40 N ROS experiments, captures the simulated base/joint poses and renders MP4 files under `results/local/` (Git-ignored). The published videos are in [`docs/media/`](docs/media/). Small numeric differences between separate trials are expected.
+This captures new ROS-controlled MuJoCo states for separate forward/backward trials and renders MP4s under `results/local/`. The resulting MP4s are **offline pose replays**, not additional physics rollouts. The archived Stage 6L CSVs came from validation helpers not all committed, so this command does not claim byte-for-byte regeneration of those measurements.
 
-**Reproducibility caveat:** the committed Stage 6J–L CSVs are real measured evidence, but the original local probe-helper scripts used for some of those runs were not all committed. Do not assume a single command reproduces the exact published Stage 6L CSVs. The Stage 6N capture script is committed.
+### Run Stage 7A–D experimental sequence
 
-## Scope and limitations
+```bash
+STAGE7_SHIFT_Y_M=0.075 bash scripts/stage7_run_all.sh
+bash scripts/stage7_render_video.sh
+```
 
-| Area | Demonstrated | Still required |
-| --- | --- | --- |
-| Supported locomotion | Four commanded alternating swing steps; joint motion | Free-base walking, measured pelvis travel and landing accuracy |
-| Free-base standing | Bounded sagittal pushes with ROS CoM ankle-PD recovery | Continuous valid support under backward 40 N; robust multi-direction balance |
-| Contact monitoring | Measured normal loads, contact geometry and projected CoM margin | Reliable edge-contact recovery and dynamic contact stability |
-| Estimation | CoM reconstructed from simulator base pose and joint state | Sensor-only robust base and CoM state estimation |
-| Safety | Simulation supervision and fault handling | Hardware-relevant validation and torque/impact safety |
+The Stage 7 runner executes its phases in order with **physical acceptance gates**. A nonzero exit code can mean an intended experimental FAIL; always inspect the saved JSON and CSV before interpreting it as an installation problem. If 7B fails, 7C/D will not run.
 
-**Next technical milestones:** investigate backward foot-edge rocking; run matched feedback-on/off controls; design contact-aware ankle/hip correction, lateral weight shift and footstep recovery; then measure pelvis translation and touchdown before claiming independent dynamic walking.
+New data and videos are saved to timestamped, Git-ignored `results/local/stage7_YYYYMMDD_HHMMSS/` folders. Expect a summary JSON, per-sample telemetry CSV, contact JSONL and, after rendering, a pose-replay MP4. **Do not substitute animation frames for missing experiment data.**
 
-## Repository guide
+To regenerate the short project-highlight reel from existing published clips:
 
-- [`src/humanoid_sim/`](src/humanoid_sim/) — MuJoCo models and ROS 2 bridge
-- [`src/humanoid_kinematics/`](src/humanoid_kinematics/) — leg kinematics
-- [`src/humanoid_gait_planner/`](src/humanoid_gait_planner/) — footstep and swing planning
-- [`src/humanoid_motion_controller/`](src/humanoid_motion_controller/) — supported-gait joint references
-- [`src/humanoid_state_estimator/`](src/humanoid_state_estimator/) — state estimation
-- [`src/humanoid_balance_controller/`](src/humanoid_balance_controller/) — ankle balance logic
-- [`src/humanoid_mission_manager/`](src/humanoid_mission_manager/) — mission state machine
-- [`src/humanoid_safety/`](src/humanoid_safety/) — safety supervision
-- [`scripts/`](scripts/) — experiment, diagnostic and video workflows
-- [`tests/`](tests/) — automated regression tests
+```bash
+bash scripts/make_portfolio_reel.sh
+```
 
-Further reading: [architecture](docs/ARCHITECTURE.md), [Stage 4 supported video](docs/STAGE4_SUPPORTED_STEPPING_VIDEO.md), [Stage 6N replay method](docs/STAGE6N_ROS_VIDEO.md), [Stage 6 ROS validation](docs/STAGE6_ROS_PUSH_RECOVERY_VALIDATION_2026-11-04.md), [earlier offline balance experiments](docs/STAGE6_VALIDATION_2026-11-04.md), [roadmap](docs/ROADMAP.md).
+### Test-suite note
 
-Older host-validation and stage-status notes describe earlier milestones; use the dated latest ROS validation report for current measurements.
+If `pytest` on the Ubuntu **host** reports a ROS `launch_testing`/`pluggy` hook incompatibility, prefer `make test`: the official Docker test invocation disables third-party pytest plugin autoloading.
+
+## Research limitations
+
+- **No independent free-base walking:** Stage 4 fixes the torso; Stage 7 did not advance beyond weight transfer in its documented final trial.
+- **No generalized recovery guarantee:** Stage 6L backward 40 N failed continuous support-polygon validity.
+- **Not a hardware estimator:** CoM reconstruction uses the simulator's base pose, not independently estimated hardware localization.
+- **No full spatial walking IK or contact-constrained torque QP:** the currently demonstrated gait uses sagittal IK and joint-position references.
+- **No physical safety certification:** simulated watchdogs and fault handling do not establish human-safe robot operation.
+- **No invented performance claims:** planned foot targets, rendered video poses and passing unit tests are different types of evidence.
+
+## Roadmap
+
+1. Diagnose and fix backward-push edge contact and degenerate support geometry.
+2. Close the Stage 7B lateral load-transfer gap while keeping the 70% acceptance threshold.
+3. Demonstrate a measured, stable **single-support foot lift and return** with free torso.
+4. Verify one forward step with measured touchdown, stance load and post-step stabilization.
+5. Only then integrate repeating footstep selection, full spatial IK, capture-point replanning, and potentially constrained whole-body torque control.
+
+## Further documentation
+
+- [Architecture and design trade-offs](docs/ARCHITECTURE.md)
+- [Stage 4 supported stepping video notes](docs/STAGE4_SUPPORTED_STEPPING_VIDEO.md)
+- [Stage 6N capture/replay procedure](docs/STAGE6N_ROS_VIDEO.md)
+- [Stage 6 ROS push-recovery validation](docs/STAGE6_ROS_PUSH_RECOVERY_VALIDATION_2026-11-04.md)
+- [Stage 7 experimental runner and acceptance gates](docs/STAGE7_EXPERIMENT_README.md)
+- [Stage 7B PI controller follow-up](docs/STAGE7B_PI_FOLLOWUP.md)
+- [Stage 7 progress and publishing checklist](docs/STAGE7_PROGRESS_2026-12-11.md)
+- [Recorded validation artifacts](results/validation/)
+
+## Author and portfolio
+
+Project by [HARSHAVARDHAN-SEKAR](https://github.com/HARSHAVARDHAN-SEKAR). For a short overview, watch the [portfolio reel](docs/media/humanoid_lab_portfolio_reel.mp4), then consult the measurable experiment results above and the linked source code. Feedback and reproducible bug reports are welcome.
 
 ## License
 
 MIT — see [LICENSE](LICENSE).
-
-
-## Stage 7 — Weight-transfer experiment (24 December 2026)
-
-Experimental free-floating lateral weight transfer using a bounded
-CoM PI controller in MuJoCo.
-
-- ROS 2 / MuJoCo project regression: **101 tests passed**.
-- Stage 7A: backward -40 N contact diagnostic recorded, with 45
-  invalid sampled polygons in this separate trial.
-- Stage 7B: **FAIL** — 71 mm measured lateral CoM shift and
-  65.2% left-foot load share (70% required).
-- Stage 7C/D: **NOT RUN**, blocked by the weight-transfer gate.
-- No unsupported stepping or dynamic walking success is claimed.
-
-[Watch the Stage 7 experiment replay](docs/media/stage7_experiment_replay.mp4)
-
-[Watch the HUMANOID-LAB portfolio video](docs/media/humanoid_lab_portfolio_reel.mp4)
-
-The Stage 7 replay uses recorded MuJoCo poses and does not
-represent an additional physics simulation.
